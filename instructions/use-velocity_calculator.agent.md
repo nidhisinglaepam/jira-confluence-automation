@@ -1,0 +1,6 @@
+- Use `tools/velocity_calculator.py` to calculate one sprint's velocity by summing the story points of completed issues.
+- Confirm that the values represent completed work from the same sprint; ask for missing or ambiguous values rather than inventing estimates.
+- Run from the workspace root: `python tools\velocity_calculator.py <story_points> [<story_points> ...]`.
+- Supply at least one finite, non-negative numeric story-point value; decimal values are supported.
+- Report the calculated sprint velocity in story points and identify the sprint or scope when supplied; do not present it as an average across sprints.
+- Report invalid inputs or calculation errors and request corrected values when needed.

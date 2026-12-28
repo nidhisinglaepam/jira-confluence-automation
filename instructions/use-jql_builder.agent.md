@@ -1,0 +1,7 @@
+- Use `tools/jql_builder.py` to construct a read-only JQL query when project, status, assignee, and an updated-date range are all specified.
+- Ask for missing or ambiguous inputs; do not invent project keys, statuses, assignees, or dates.
+- Run from the workspace root: `python tools\jql_builder.py "<project>" "<status>" "<assignee>" "<YYYY-MM-DD:YYYY-MM-DD>"`.
+- Supply both dates in ISO format with the start no later than the end; the range includes both dates and filters `updated`, not creation or completion dates.
+- Quote arguments containing spaces for the shell; the tool quotes and escapes the JQL filter values.
+- Present the generated query and its scope, including the inclusive updated-date range; it does not execute the query or modify Jira.
+- Report command errors and request corrected inputs when needed; do not present failed output as a valid query.

@@ -1,0 +1,8 @@
+- Use `tools/compound_interest.py` when asked to calculate a final amount and interest earned with a fixed annual rate and regular compounding.
+- Obtain the principal, annual rate as a percentage, compounds per year, and total years; ask for missing or ambiguous values rather than guessing.
+- Convert compounding frequency to periods per year and express partial years as a fraction of a year; for example, monthly compounding uses `12` and 8 years 7 months is `103/12` years.
+- Run from the workspace root: `python tools\compound_interest.py <principal> <annual_rate_percent> <compounds_per_year> <years>`.
+- For example, run `python tools\compound_interest.py 15847 7.34 12 8.583333333333334`.
+- Use a non-negative principal and years, a positive integer compounding frequency, finite numeric values, and an annual rate that does not make the compounding factor negative.
+- Report the tool's final amount and interest earned to two decimal places, along with the inputs and compounding frequency; the tool prints a dollar sign and does not convert currencies.
+- If the command fails, report the error and request corrected inputs when needed; do not present a result as successful.

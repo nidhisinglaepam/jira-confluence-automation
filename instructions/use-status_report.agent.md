@@ -1,0 +1,7 @@
+- Use `tools/status_report.py` to format a local Jira issue JSON file as a Markdown report grouped by issue status.
+- Run from the workspace root: `python tools\status_report.py "<input_file>" markdown`; `markdown` is the only supported output format, and the report is printed to standard output.
+- Supply a UTF-8 JSON array of issue objects or a Jira search response object containing an `issues` array; each issue requires a unique, non-empty `key`.
+- Supply issue fields in a `fields` object or directly on the issue; the report uses `summary`, `status`, and `assignee` and marks missing values as unavailable or explicit null assignees as unassigned.
+- Present the issue count and any Jira-reported total, preserving the status sections and distinguishing a partial input from the full reported total.
+- Do not infer completion, blockers, plans, or missing issue details from the report; the tool only formats the supplied issues.
+- Report file, JSON, validation, or format errors and request corrected input when needed.
