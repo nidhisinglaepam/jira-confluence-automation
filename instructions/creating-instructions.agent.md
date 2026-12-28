@@ -1,0 +1,13 @@
+- When asked to create or update an instruction, first read `./instructions/main.agent.md` and `./instructions/creating-instructions/SKILL.md` completely.
+- Place new instructions in `./instructions/` with a verb-first hyphen-separated filename ending in `.agent.md`.
+- Keep instructions platform-agnostic and focused on one SDLC workflow.
+- Use concise bullet points and sub-bullets only when they improve clarity.
+- Keep new prose on one physical line per paragraph or list item.
+- Read the complete existing instruction before changing it.
+- Add or update the matching entry in `./instructions/main.agent.md` with a one-line description and Keywords.
+- Use `./instructions/[name]/SKILL.md` instead of a plain instruction only when the workflow needs executable code, reference documentation, or reusable assets.
+- Preserve existing useful content and make targeted incremental updates.
+- Before creating or materially changing a tool, executable, skill, or Brick, read `./instructions/creating-instructions/contract/unix-philosophy.md` completely and apply its reuse, simplicity, composition, and validation rules.
+- For VS Code with GitHub Copilot, maintain `.github/copilot-instructions.md`, `.github/prompts/`, and `.vscode/settings.json`.
+- Publish entry points by copying the contents of `./instructions/creating-instructions/contract/main-rules.md` through `./instructions/creating-instructions/scripts/write-entrypoints/scripts/tool.py`.
+- Verify the entry point references `./instructions/main.agent.md`, the catalog is current, and the IDE wrapper points to the correct instruction or skill.
