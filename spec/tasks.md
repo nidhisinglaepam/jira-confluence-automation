@@ -6,7 +6,7 @@
 
 ## Execution Notes
 
-- Complete tasks in phase order. Within a phase, tasks marked `[P]` may proceed independently once their listed dependencies are satisfied.
+- Complete milestones in phase order. Within a phase, prioritize low-risk, high-gain tasks when their dependencies are satisfied; dependencies override the displayed order. Tasks marked `[P]` may proceed independently once their listed dependencies are satisfied.
 - Every task's acceptance criteria are required for completion.
 - Use only synthetic or sanitized fixtures. Do not introduce Jira/Confluence API access, credentials, email, scheduling, authentication, or remote hosting.
 - `jira-sprint-dashboard/worker/` remains unused for this prototype.
@@ -15,13 +15,6 @@
 
 **Milestone M0: Local implementation choices confirmed**
 
-- [ ] **T001** Research and record CSV, PDF, and PostgreSQL libraries. `[P]`
-  - **Files**: `jira-sprint-dashboard/README.md`
-  - **Acceptance criteria**:
-    - Select a maintained CSV parser, PDF generator, PostgreSQL driver, and migration approach compatible with Node.js 24.21.0.
-    - Record the selected dependencies, compatibility rationale, and local-only scope in the README.
-    - No email, Jira/Confluence API, scheduler, SSO, or remote-hosting dependency is added.
-
 - [ ] **T002** Create canonical synthetic CSV fixtures. `[P]`
   - **Files**: `jira-sprint-dashboard/tests/fixtures/`
   - **Acceptance criteria**:
@@ -29,19 +22,28 @@
     - Include separate fixtures for a missing required header, invalid required row, duplicate Issue Key/Sprint pair, and missing optional fields.
     - Fixtures contain no real Jira keys, names, credentials, or customer data.
 
+- [x] **T001** Research and record CSV, PDF, and PostgreSQL libraries. `[P]`
+  - **Files**: `jira-sprint-dashboard/README.md`
+  - **Acceptance criteria**:
+    - Select a maintained CSV parser, PDF generator, PostgreSQL driver, and migration approach compatible with Node.js 24.21.0.
+    - Record the selected dependencies, compatibility rationale, and local-only scope in the README.
+    - No email, Jira/Confluence API, scheduler, SSO, or remote-hosting dependency is added.
+
 ## Phase 1 — Application and database foundation
 
 **Milestone M1: Local app and PostgreSQL start cleanly**
 
-- [ ] **T003** Add backend and frontend package manifests and scripts.
+- [x] **T003** Add backend and frontend package manifests and scripts.
   - **Depends on**: T001
   - **Files**: `jira-sprint-dashboard/backend/package.json`, `jira-sprint-dashboard/frontend/package.json`
   - **Acceptance criteria**:
     - Backend and frontend declare the required runtime/framework versions and selected Phase 0 dependencies.
-    - Each project has documented development, test, and build scripts.
+    - Each project has documented development, test, build, and lint scripts.
+    - The selected linter is configured for the codebase and its script is exercised in the final quality gate.
+    - Backend and frontend lockfiles are generated and committed to make installs reproducible.
     - The backend binds to loopback by default; no secret values are committed.
 
-- [ ] **T004** Configure local PostgreSQL 15 in Docker Compose. `[P]`
+- [x] **T004** Configure local PostgreSQL 15 in Docker Compose. `[P]`
   - **Depends on**: T001
   - **Files**: `jira-sprint-dashboard/docker-compose.yml`, `jira-sprint-dashboard/.env.example`
   - **Acceptance criteria**:
@@ -49,15 +51,7 @@
     - Connection settings are read from environment variables; the example file contains placeholders only.
     - No app, worker, or production service is exposed by the compose configuration.
 
-- [ ] **T005** Add Express startup and database health endpoint.
-  - **Depends on**: T003, T004
-  - **Files**: `jira-sprint-dashboard/backend/src/server.js`, `jira-sprint-dashboard/backend/src/routes/health.js`
-  - **Acceptance criteria**:
-    - The API starts on loopback and exposes a health endpoint that reports database readiness.
-    - Database-unavailable state is returned explicitly and is not reported as healthy.
-    - A focused test covers healthy and unavailable database states.
-
-- [ ] **T006** Set up the Vite frontend and local API proxy. `[P]`
+- [x] **T006** Set up the Vite frontend and local API proxy. `[P]`
   - **Depends on**: T003
   - **Files**: `jira-sprint-dashboard/frontend/vite.config.js`, `jira-sprint-dashboard/frontend/src/main.jsx`, `jira-sprint-dashboard/frontend/src/App.jsx`
   - **Acceptance criteria**:
@@ -65,7 +59,7 @@
     - API requests use the development proxy rather than direct database access.
     - The shell is operable with keyboard navigation and contains no production or authentication flow.
 
-- [ ] **T007** Add database connection, migrations, and prototype schema.
+- [x] **T007** Add database connection, migrations, and prototype schema.
   - **Depends on**: T003, T004
   - **Files**: `jira-sprint-dashboard/backend/src/persistence/`, `jira-sprint-dashboard/backend/tests/integration/`
   - **Acceptance criteria**:
@@ -73,6 +67,14 @@
     - The schema enforces uniqueness of Issue Key/Sprint pairs and represents absent optional columns/values distinctly from false/zero where required.
     - Migration execution and database connection are covered by a PostgreSQL-backed test.
     - No raw CSV bytes or full import history are stored.
+
+- [x] **T005** Add Express startup and database health endpoint.
+  - **Depends on**: T003, T004, T007
+  - **Files**: `jira-sprint-dashboard/backend/src/server.js`, `jira-sprint-dashboard/backend/src/routes/health.js`
+  - **Acceptance criteria**:
+    - The API starts on loopback and exposes a health endpoint that reports database readiness.
+    - Database-unavailable state is returned explicitly and is not reported as healthy.
+    - A focused test covers healthy and unavailable database states.
 
 ## Phase 2 — CSV import, validation, and atomic persistence
 
@@ -245,7 +247,7 @@
     - Verify failed import leaves the prior dataset and failed PDF generation is surfaced.
 
 - [ ] **T025** Verify local-only and data-handling constraints.
-  - **Depends on**: T005, T011, T022
+  - **Depends on**: T005, T011, T022, T023, T024
   - **Files**: `jira-sprint-dashboard/backend/tests/`, `jira-sprint-dashboard/docker-compose.yml`
   - **Acceptance criteria**:
     - Backend and database ports bind only to loopback; the app does not expose a network listener beyond localhost.
