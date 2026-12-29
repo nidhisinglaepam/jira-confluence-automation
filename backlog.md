@@ -10,7 +10,7 @@
 ## Phase 1: Setup
 
 ### Repository and architecture
-- [ ] Create or confirm the chosen web application, build, and package structure for an internal-server deployment.
+- [ ] Create or confirm the chosen web application, build, and package structure for an internal-server deployment. ([#1](https://github.com/nidhisinglaepam/jira-confluence-automation/issues/1))
 - [ ] Define separate modules or services for Web UI, CSV import/validation, metrics/risk calculation, report generation, notifications/scheduling, and persistence.
 - [ ] Add environment-based configuration for application data paths, Jira base URL, mail settings, stakeholder recipients, retention, time zone, and report schedule.
 - [ ] Configure development, test, staging, and internal production environments using least-privilege access.
