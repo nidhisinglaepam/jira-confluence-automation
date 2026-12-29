@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import test from 'node:test';
+import { replaceSuccessfulDataset } from '../../src/persistence/imports.js';
 
 const { Pool } = pg;
 const connectionString = process.env.TEST_DATABASE_URL;
@@ -26,6 +27,11 @@ test(
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
+        await client.query('DELETE FROM latest_successful_import WHERE singleton_id = 1');
+        await client.query(
+          `DELETE FROM issue_sprint_records
+           WHERE issue_key IN ('TEST-ONLY-1', 'TEST-ONLY-2') AND sprint_name = 'Sprint Test'`,
+        );
         await client.query(
           `INSERT INTO latest_successful_import
             (singleton_id, imported_at, source_filename, optional_columns)
@@ -53,6 +59,8 @@ test(
         const { rows: optionalValues } = await client.query(
           `SELECT issue_key, assignee, story_points, blocked
            FROM issue_sprint_records
+           WHERE issue_key IN ('TEST-ONLY-1', 'TEST-ONLY-2')
+             AND sprint_name = 'Sprint Test'
            ORDER BY issue_key`,
         );
         assert.deepEqual(optionalValues, [
@@ -74,6 +82,62 @@ test(
         client.release();
       }
     } finally {
+      await pool.end();
+    }
+  },
+);
+
+test(
+  'dataset replacement is atomic and rolls back a failed replacement',
+  { skip: !connectionString && 'Set TEST_DATABASE_URL to run PostgreSQL integration tests.' },
+  async () => {
+    const pool = new Pool({ connectionString });
+    const client = await pool.connect();
+    const first = {
+      issue_key: 'TEST-ONLY-ATOMIC-1',
+      summary: 'Synthetic original row',
+      project: 'TEST',
+      sprint_name: 'Synthetic sprint',
+      sprint_state: 'Active',
+      issue_type: 'Task',
+      status: 'To Do',
+    };
+
+    try {
+      await client.query('BEGIN');
+      await replaceSuccessfulDataset(client, {
+        rows: [first],
+        optionalColumns: [],
+        sourceFilename: 'synthetic-original.csv',
+        importedAt: new Date('2026-12-29T00:00:00.000Z'),
+      });
+      await client.query('SAVEPOINT replacement_attempt');
+
+      await assert.rejects(
+        replaceSuccessfulDataset(client, {
+          rows: [first, first],
+          optionalColumns: [],
+          sourceFilename: 'synthetic-duplicate.csv',
+          importedAt: new Date('2026-12-29T01:00:00.000Z'),
+        }),
+        (error) => error.code === '23505',
+      );
+      await client.query('ROLLBACK TO SAVEPOINT replacement_attempt');
+
+      const { rows } = await client.query(
+        `SELECT issue_key, source_filename
+         FROM issue_sprint_records
+         CROSS JOIN latest_successful_import
+         WHERE issue_key = $1 AND singleton_id = 1`,
+        [first.issue_key],
+      );
+      assert.deepEqual(rows, [{
+        issue_key: first.issue_key,
+        source_filename: 'synthetic-original.csv',
+      }]);
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
       await pool.end();
     }
   },

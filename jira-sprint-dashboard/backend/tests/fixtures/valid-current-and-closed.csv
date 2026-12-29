@@ -1,0 +1,3 @@
+Issue Key,Summary,Project,Sprint,Sprint State,Issue Type,Status,Assignee,Story Points,Due Date,Updated,Blocked,Sprint Start,Sprint End,Sprint Goal
+TEST-001,Synthetic active story,TEST,Iteration 14,Active,Story,In Progress,Synthetic User,5,2026-12-30,2026-12-25T10:00:00Z,false,2026-12-15,,Deliver the prototype
+TEST-002,Synthetic completed task,TEST,Iteration 13,Closed,Task,Done,,0,2026-12-20,2026-12-20T10:00:00+00:00,true,2026-12-01,2026-12-14,Stabilize the prototype
