@@ -1,204 +1,237 @@
 # Feature Specification: Jira Sprint Dashboard
 
-**Feature Branch**: `001-jira-sprint-dashboard` (proposed; branch not created)
+**Feature Branch**: `001-jira-sprint-dashboard` (reserved identifier; branch not created)
 
 **Created**: 2026-12-29
 
-**Status**: Draft
+**Status**: Draft — prototype decisions recorded
 
 **Input**: User description: Create an internal, read-only dashboard for the Payment Team's Jira sprint delivery using manually imported Jira CSV data, with risk visibility and weekly stakeholder reporting. Based on `project_spec.md`.
+
+## Prototype Scope
+
+This feature is the Jira Sprint Dashboard prototype, not the complete Jira/Confluence Automation project.
+
+### In scope
+
+- Local, single-operator prototype using the mandated React 18/Vite, Node.js 24.21.0/Express, and PostgreSQL 15 stack. PostgreSQL runs in Docker for local development and testing.
+- Manual import of a sanitized CSV that follows the canonical schema below.
+- Current and available recent sprint summaries, issue filtering/drill-down, and supported current-state risk indicators.
+- On-demand PDF generation and download for a fresh import.
+- Persistent storage of the latest successful normalized dataset and limited import-attempt metadata in the local prototype database.
+
+### Out of scope for this prototype
+
+- Confluence features, Jira API integration, Jira issue changes, live polling, or any other external-system write.
+- SSO, role-based access, stakeholder/team remote access, or deployment to an internal or public server. The prototype MUST bind to localhost and MUST use sanitized or synthetic data only.
+- Risk emails, scheduled Friday jobs, stakeholder email delivery, and any production mail integration.
+- Sprint-capacity comparisons and sprint scope-change detection.
+- Historical burndown, scope-change history, committed-versus-completed trends, predictability, or historical carryover.
+- User-managed CSV header mappings or support for arbitrary Jira export header aliases.
+- Production retention, backup/recovery, availability, scale, and formal accessibility conformance requirements.
+
+The prototype is read-only with respect to Jira. It may persist its own imported data, risk results, and generated PDF metadata.
 
 ## User Scenarios & Testing
 
 ### User Story 1 - Import sprint data and review current health (Priority: P1)
 
-As the Project Manager, I want to import a Jira CSV export and see the current sprint's health so I can review delivery status without relying on live Jira access.
+As the Project Manager operating the local prototype, I want to import a sanitized Jira CSV and see the current sprint's health so I can review delivery status without live Jira access.
 
-**Why this priority**: A validated import is the source for dashboard views, risk checks, and reports. The current sprint summary is the primary project outcome.
+**Why this priority**: A validated import is the source for every dashboard view and report.
 
-**Independent Test**: Import a representative valid CSV and verify that the import timestamp and a current-sprint summary appear. Then import an invalid CSV and verify that it is rejected with actionable errors while the last valid dashboard data remains available.
+**Independent Test**: Import a valid canonical-schema fixture and verify the success state, import timestamp, and current-sprint summary. Then upload a fixture with a missing required column and verify that it is rejected while the prior successful dataset remains unchanged.
 
 **Acceptance Scenarios**:
 
-1. **Given** a valid CSV containing the mapped issue and sprint data, **When** the Project Manager uploads it, **Then** the system validates it, records and displays its import timestamp, and makes the imported current-state data available to the dashboard.
-2. **Given** a CSV missing a configured required field or containing invalid rows, **When** the Project Manager uploads it, **Then** the system reports the affected column or row where possible, rejects the import, and preserves the previously successful data.
-3. **Given** the latest successful import, **When** the Project Manager opens the dashboard, **Then** the default view is an Executive Summary for the current sprint with the available current-state progress, issue/status counts, story-point totals, and risk counts.
-4. **Given** a source field needed for a metric is unavailable, **When** the summary is shown, **Then** the affected metric is identified as unavailable with an explanation rather than displayed as zero or inferred.
-5. **Given** sprint data for recent completed sprints is present, **When** the Project Manager reviews the dashboard, **Then** the current sprint and up to three recent completed sprints are available.
+1. **Given** a valid CSV with exactly one active sprint, **When** the Project Manager imports it, **Then** the prototype validates and atomically replaces the normalized dataset, records the import timestamp, and displays the current-sprint Executive Summary.
+2. **Given** a CSV missing a required column, containing a row with an invalid required value, or containing a duplicate Issue Key/Sprint pair, **When** it is imported, **Then** the whole import is rejected with row/column-specific errors where applicable, and the previous successful dataset remains unchanged.
+3. **Given** a CSV with missing optional columns or cells, **When** it is imported, **Then** available data is imported and the affected metrics or risks are labeled unavailable; missing optional data is not treated as zero.
+4. **Given** the import is successful, **When** the user views the dashboard, **Then** the latest successful import time and whether that dataset is fresh or stale are visible.
+5. **Given** there is no active sprint or more than one active sprint, **When** the dashboard loads, **Then** it shows a clear “current sprint unavailable/ambiguous” state and does not silently choose one.
 
 ### User Story 2 - Find and inspect work items (Priority: P2)
 
-As a Project Manager, Payment Team member, or authorized stakeholder, I want to filter and drill into sprint issues so I can understand the work behind summary counts and follow up on specific items.
+As the Project Manager, I want to filter sprint issues and drill into the work behind summary results so I can follow up on specific items.
 
-**Why this priority**: Issue-level detail makes the summary actionable while retaining the same data visibility for all dashboard audiences.
+**Why this priority**: Issue-level detail makes current-state summaries useful while keeping the prototype read-only against Jira.
 
-**Independent Test**: Load a valid fixture with multiple sprints, assignees, statuses, and issue types. Apply each filter and combinations of filters, then verify the matching issues and summary drill-down results.
-
-**Acceptance Scenarios**:
-
-1. **Given** imported sprint issues, **When** a user filters by sprint, assignee, status, or issue type, **Then** the issue list and related summary results reflect the selected filters.
-2. **Given** issues with assignees and story-point estimates, **When** a user views workload, **Then** work is grouped by assignee using story points and includes all issue types in the sprint.
-3. **Given** a summary card or chart, **When** a user selects it, **Then** the system shows the corresponding matching issue list.
-4. **Given** a Jira base URL and issue key are available, **When** an issue is shown, **Then** the user may follow a read-only link to that Jira issue.
-5. **Given** a Jira base URL or issue key is unavailable, **When** an issue is shown, **Then** no broken or fabricated Jira link is displayed.
-6. **Given** no issues match the selected filters, **When** the results are displayed, **Then** the user sees a clear empty state rather than misleading totals.
-
-### User Story 3 - Identify delivery risks and receive alerts (Priority: P2)
-
-As the Project Manager, I want risks identified from each successful CSV import and an email when a new risk is detected so I can follow up promptly while understanding that the dashboard is not live monitoring.
-
-**Why this priority**: Finding blocked, stale, overdue, and unassigned work is a stated project goal; clear freshness boundaries prevent users from mistaking imported data for real-time status.
-
-**Independent Test**: Import a fixture containing each supported risk condition, verify the risk flags and explanations, and verify that the Project Manager is notified only after a successful import detects a new risk.
+**Independent Test**: Load a fixture with multiple sprints, assignees, statuses, and issue types. Apply each filter and combinations of filters, then compare the summary, risk counts, and issue list against the expected matching records.
 
 **Acceptance Scenarios**:
 
-1. **Given** imported data with a blocker indicator, **When** risk checks run, **Then** the affected issue is flagged as blocked with a risk reason.
-2. **Given** an issue whose last-updated value meets the configured three-day stale threshold, **When** risk checks run after import, **Then** the issue is flagged as stale.
-3. **Given** an issue whose due date has passed, **When** risk checks run after import, **Then** the issue is flagged as overdue.
-4. **Given** an issue with no assignee, **When** risk checks run after import, **Then** the issue is flagged as unassigned.
-5. **Given** a reliable sprint-start baseline, **When** it establishes that work was added after sprint start, **Then** that work may be flagged; **otherwise**, the system does not claim to know that a scope change occurred.
-6. **Given** usable per-person sprint-capacity data, **When** assigned story points exceed a person's capacity, **Then** the person is flagged as over capacity; **otherwise**, capacity risk is identified as unavailable.
-7. **Given** a successful import that detects a new risk, **When** the configured notification recipient and approved delivery service are available, **Then** an email is sent to the Project Manager and is described as an after-import alert, not a real-time alert.
-8. **Given** a failed import or no newly detected risk, **When** the import process completes, **Then** no new-risk email is sent.
+1. **Given** imported issues, **When** the user filters by sprint, assignee, status, or issue type, **Then** all dashboard KPIs, charts, risk counts, and issue rows use the same filter intersection.
+2. **Given** an issue has an available Jira base URL and valid issue key, **When** the issue is shown, **Then** its link opens the corresponding Jira issue without performing a write action.
+3. **Given** no issue matches the active filters, **When** results are shown, **Then** the dashboard displays a clear empty state and zero matching issue count.
+4. **Given** a summary card or chart, **When** the user selects it, **Then** the issue list shows the intersection of the active filters and the selected summary category.
 
-### User Story 4 - Review and share a weekly PDF (Priority: P3)
+### User Story 3 - Identify current-state delivery risks (Priority: P2)
 
-As the Project Manager, I want a weekly PDF report that is available in the dashboard and sent to project stakeholders when the source data is fresh, so stakeholders can review a concise and accurate progress update.
+As the Project Manager, I want supported risks identified from each successful import so I can review blocked, stale, overdue, and unassigned work.
 
-**Why this priority**: Weekly stakeholder reporting is a project goal, but it depends on validated imported data, a confirmed schedule, and approved email delivery.
+**Why this priority**: Risk visibility is a primary goal, but risk results must reflect only the imported snapshot and available source fields.
 
-**Independent Test**: Run the report flow with a fresh import and with an import older than one day. Verify the PDF contents and delivery eligibility in both cases.
+**Independent Test**: Import fixtures with each supported risk condition and verify the issue flags, risk explanations, and unavailable states when the corresponding optional column is absent.
 
 **Acceptance Scenarios**:
 
-1. **Given** a latest successful import no more than one day old at the scheduled Friday report time, **When** the report runs, **Then** a PDF is generated, made downloadable, and emailed to the configured project stakeholder list.
-2. **Given** the latest successful import is more than one day old at report time, **When** the report runs, **Then** scheduled delivery is withheld and the reason is visible.
-3. **Given** a generated report, **When** a user reviews it, **Then** it identifies the data import timestamp and distinguishes current-state data from unavailable or unsupported historical metrics.
-4. **Given** an unconfirmed report time, time zone, stakeholder list, or approved email delivery method, **When** the feature is configured, **Then** those values are treated as unresolved dependencies and are not guessed.
+1. **Given** the optional Blocked column contains `true` for an issue, **When** risk checks run, **Then** that issue is flagged as blocked with the source-derived reason.
+2. **Given** an issue's valid Updated timestamp is at least 72 hours before the import time, **When** risk checks run, **Then** the issue is flagged as stale.
+3. **Given** an issue's Due Date is earlier than the UTC calendar date at import time, **When** risk checks run, **Then** the issue is flagged as overdue.
+4. **Given** the Assignee column is present and an issue's value is blank, **When** risk checks run, **Then** the issue is flagged as unassigned. If the column is absent, unassigned-risk detection is unavailable.
+5. **Given** risk checks complete, **When** the user reviews a risk, **Then** the dashboard identifies the risk type, issue key, and reason. Results are marked as calculated from the latest import, not as live status.
+
+### User Story 4 - Generate a shareable sprint summary (Priority: P3)
+
+As the Project Manager, I want to generate and download a concise PDF for a fresh sprint dataset so I can share a snapshot outside the prototype.
+
+**Why this priority**: A PDF is useful for stakeholder review, while scheduled delivery and email integrations are intentionally excluded from the prototype.
+
+**Independent Test**: Generate a PDF with an import at most 24 hours old and verify its required content. Repeat with an older import and verify that generation is withheld with a visible reason.
+
+**Acceptance Scenarios**:
+
+1. **Given** a successful import no more than 24 hours old, **When** the Project Manager requests a PDF for a sprint, **Then** the prototype generates a downloadable report with the required summary and source timestamp.
+2. **Given** the latest successful import is more than 24 hours old, **When** the Project Manager requests a PDF, **Then** no PDF is generated and the prototype displays the import timestamp and stale-data reason.
+3. **Given** a generated report, **When** it is reviewed, **Then** it distinguishes available current-state data from unavailable or unsupported metrics and contains no issue-level detail.
 
 ### Edge Cases
 
-- The CSV is empty, malformed, has an unsupported encoding, or contains malformed quoted values.
-- A required source header is absent, duplicated, renamed, or cannot be mapped to a dashboard field.
-- Rows contain missing, invalid, or inconsistent values, including duplicate issue keys, missing sprint membership, or an explicit unassigned assignee.
-- A CSV has valid structure but lacks a metric-specific field such as story points, due date, update timestamp, blocker state, sprint dates, goal, or capacity.
-- An import fails after validation begins or persistence fails while applying the replacement; the previous successful dataset must remain intact.
-- The CSV contains no current sprint or fewer than three completed sprints.
-- Filters produce no results, or the source data contains issues without estimates or assignees.
-- An issue's update timestamp or due date is at a threshold boundary, is invalid, or cannot be interpreted consistently due to time-zone differences.
-- A risk is present in consecutive imports; the definition of a “new” risk and notification deduplication behavior must be confirmed.
-- The report scheduler runs without a successful import, with stale data, or during an email/PDF service failure; the system must not claim delivery succeeded.
-- The source CSV includes historical-looking fields that are insufficient to establish reliable daily burndown, scope-change history, or carryover.
+- Empty, oversized, malformed, or unsupported CSV; malformed quoting; or unsupported encoding.
+- Missing, extra, duplicate, or differently named headers.
+- Blank or invalid required values, malformed optional values, duplicate issue keys within a sprint, or the same issue key in different sprints.
+- Optional fields absent as a whole column versus blank for one issue; blank Assignee means unassigned only when that column exists.
+- No active sprint, multiple active sprints, missing sprint end dates, or fewer than three completed sprints.
+- Missing/invalid story-point values, zero total story points, or a mixture of estimated and unestimated issues.
+- Update timestamps exactly at the 72-hour threshold; due dates equal to the current UTC date.
+- A failed database write during import or a PDF-generation error; neither may be reported as success.
+- A dataset becomes stale after import; risk results remain snapshot-based and must not be represented as live.
 
 ## Requirements
 
 ### Functional Requirements
 
-#### Import and source data
+#### Prototype environment and data import
 
-- **FR-001**: The system MUST allow the Project Manager to initiate a Jira CSV import on demand.
-- **FR-002**: The MVP MUST NOT require Jira API access, poll Jira, or imply that CSV-based status is real time.
-- **FR-003**: The system MUST validate an import before it replaces the currently available dashboard data.
-- **FR-004**: A failed or invalid import MUST produce actionable feedback, including affected columns or rows when possible, and MUST leave the previous successful dataset intact.
-- **FR-005**: The system MUST record and prominently display the timestamp of the latest successful import.
-- **FR-006**: The system MUST map source CSV headers to dashboard fields. Exact headers and mappings remain dependent on a sanitized sample export or confirmation of its schema.
-- **FR-007**: The imported dataset SHOULD contain the current sprint and, when available, the three most recently completed sprints.
-- **FR-008**: The dashboard data MUST support issue key, summary, project, sprint membership, issue type, workflow status, assignee, Story Points estimate, due date, last-updated timestamp, and blocker information or an equivalent signal.
-- **FR-009**: Missing or unusable source data MUST be explained. Affected metrics MUST be marked unavailable rather than inferred or reported as zero. The distinction between import-blocking fields and metric-specific unavailable fields requires confirmation.
-- **FR-010**: Capacity comparisons MUST remain unavailable unless a usable per-person sprint-capacity field or report is confirmed and present.
+- **FR-001**: The prototype MUST use React 18 with Vite, Node.js 24.21.0 with Express, and PostgreSQL 15 running in Docker for local development/testing.
+- **FR-002**: The prototype MUST run on localhost for one Project Manager operator and MUST use only sanitized or synthetic Jira data. It MUST NOT be deployed for remote or production use.
+- **FR-003**: The Project Manager MUST be able to initiate a CSV import manually. The prototype MUST NOT poll Jira or require Jira API credentials.
+- **FR-004**: A CSV MUST use the canonical column names in the schema below. Header matching MUST trim whitespace and ignore case. Arbitrary header aliases and user-managed mapping are out of scope.
+- **FR-005**: An import MUST be rejected as a whole if a required column is missing, a required row value is invalid, or an Issue Key/Sprint pair is duplicated. For a missing column, the error MUST name the missing header; for an invalid value, it MUST identify the row, column, and reason; for a duplicate pair, it MUST identify the key and duplicate rows. The prototype MUST NOT partially import valid rows or echo complete CSV contents in errors.
+- **FR-006**: A successful import MUST replace the complete previous normalized dataset atomically. A failed parse, validation, or database write MUST leave the previous successful dataset unchanged.
+- **FR-007**: The prototype MUST record and display the latest import attempt time and outcome, the latest successful import time, and the validation result. It MUST retain only the latest attempt metadata and latest successful normalized dataset; it MUST NOT retain uploaded raw CSV files or full import history.
+- **FR-008**: CSV uploads MUST be limited to 10 MB and 10,000 data rows. Larger files MUST be rejected with a clear limit message.
+- **FR-009**: Missing optional columns or cells MUST be reported as unavailable. Invalid optional cell values MUST be treated as unavailable for that field and shown in import warnings; they MUST NOT invalidate otherwise valid issue rows.
 
-#### Dashboard and issue exploration
+#### Canonical CSV schema
 
-- **FR-011**: The default dashboard view MUST be an Executive Summary for the current sprint.
-- **FR-012**: The summary MUST show available current-state progress, issue counts by workflow status, story-point totals when estimates are available, sprint dates or goal when present, and current risk counts.
-- **FR-013**: The system MUST show work by assignee using story points as the workload measure when the required data is available.
-- **FR-014**: The system MUST include all issue types assigned to the sprint.
-- **FR-015**: Users MUST be able to filter by sprint, assignee, status, and issue type.
-- **FR-016**: Users MUST be able to drill from summary cards or charts to the matching issue list.
-- **FR-017**: The system MUST provide Jira issue links only when both a configured Jira base URL and a valid issue key are available. Links MUST NOT modify Jira.
-- **FR-018**: The system MUST show the current sprint and up to three recent completed sprints when reliable data for them is present.
+| Column | Requirement | Prototype interpretation |
+|---|---|---|
+| `Issue Key` | Required | Non-empty Jira issue key |
+| `Summary` | Required | Non-empty issue summary |
+| `Project` | Required | Non-empty project identifier |
+| `Sprint` | Required | Non-empty sprint name |
+| `Sprint State` | Required | `Active` or `Closed`; values are case-insensitive |
+| `Issue Type` | Required | Non-empty issue type |
+| `Status` | Required | Non-empty workflow status |
+| `Assignee` | Optional | Blank value means explicitly unassigned; absent column means unavailable |
+| `Story Points` | Optional | Non-negative numeric estimate |
+| `Due Date` | Optional | ISO date `YYYY-MM-DD` |
+| `Updated` | Optional | ISO 8601 timestamp with timezone |
+| `Blocked` | Optional | `true` or `false`, case-insensitive |
+| `Sprint Start` | Optional | ISO date `YYYY-MM-DD` |
+| `Sprint End` | Optional | ISO date `YYYY-MM-DD` |
+| `Sprint Goal` | Optional | Sprint goal text |
 
-#### Risk detection and notification
+An issue may occur in multiple sprints. The unique import key is the combination of Issue Key and Sprint. Required values MUST be non-empty for every row. Completed sprint recency uses Sprint End; if end dates are missing or invalid, those sprints are not presented as recent completed sprints.
 
-- **FR-019**: After each successful import, the system MUST evaluate supported risks from that imported dataset.
-- **FR-020**: The system MUST flag issues identified as blocked by the available source data.
-- **FR-021**: The system MUST flag issues with no update for three days, subject to confirmation of the exact threshold boundary and time-zone handling.
-- **FR-022**: The system MUST flag issues whose due date has passed, subject to confirmation of the applicable date/time-zone convention.
-- **FR-023**: The system MUST flag issues with no assignee.
-- **FR-024**: The system MUST flag work added after sprint start only when a reliable sprint-start baseline is available.
-- **FR-025**: The system MUST flag over-capacity work only when usable capacity data is available; otherwise, it MUST identify capacity comparison as unavailable.
-- **FR-026**: The system MUST email the Project Manager after a successful import detects a new risk, using an approved email service and configured recipient.
-- **FR-027**: Risk notifications MUST NOT be sent for failed imports or when no new risk is detected. “New risk” and repeat-notification behavior require confirmation.
-- **FR-028**: Risk notifications MUST state that they are generated after import and do not represent real-time monitoring.
+#### Sprint summary and issue exploration
 
-#### Reporting
+- **FR-010**: The active sprint MUST be the sprint whose Sprint State is `Active`. A default current-sprint summary is available only when exactly one active sprint is present.
+- **FR-011**: The dashboard MUST show up to three `Closed` sprints ordered by Sprint End descending when the end dates are valid. If there are no eligible sprints, the historical sprint view MUST explain that data is unavailable.
+- **FR-012**: The default view MUST be the Executive Summary for the single active sprint. If no unique active sprint exists, the dashboard MUST show the unavailable/ambiguous state instead of selecting a sprint.
+- **FR-013**: Issue counts MUST count imported issue/sprint records grouped by their exact source Status value.
+- **FR-014**: For the prototype, only a Status value equal to `Done` after trimming and case normalization is complete. Board-specific status mapping is out of scope.
+- **FR-015**: Story-point totals MUST sum valid estimates. Completed points MUST sum valid estimates for issues whose status is `Done`. The summary MUST show the count of issues with missing estimates. A completion percentage is available only when every issue in the selected sprint has a valid estimate and the total is greater than zero; otherwise it MUST be labeled unavailable.
+- **FR-016**: Workload MUST be grouped by assignee using available story points. If any estimates are missing, the view MUST show their count and MUST NOT imply that the available subtotal represents all workload. A blank assignee is shown as `Unassigned`.
+- **FR-017**: Filters for sprint, assignee, status, and issue type MUST apply consistently to all dashboard KPIs, charts, risk counts, and issue rows. Selecting a summary category MUST intersect with the active filters.
+- **FR-018**: Issue detail MUST show the available issue key, summary, project, sprint, issue type, status, assignee, story points, due date, update time, blocker state, and risk reasons.
+- **FR-019**: Jira issue links MAY be shown only when a configured Jira base URL and valid issue key are both present. Links MUST be read-only and MUST NOT trigger Jira API calls or modify issues.
+- **FR-020**: Empty filter results MUST show a clear empty state and a matching issue count of zero.
 
-- **FR-029**: The system MUST generate a PDF report on Friday according to a confirmed report time and time zone.
-- **FR-030**: The PDF MUST be downloadable from the dashboard and emailed to the configured project stakeholder list when delivery conditions are met.
-- **FR-031**: Scheduled report delivery MUST occur only when the latest successful import is no more than one day old at report time. Otherwise, delivery MUST be withheld and the reason made visible.
-- **FR-032**: Each PDF MUST identify its source import timestamp and distinguish current-state data from unavailable or unsupported historical metrics.
-- **FR-033**: The dashboard and PDF MUST NOT present daily burndown, sprint scope-change history, reliable committed-versus-completed or predictability trends, or historical carryover as factual when a single current-state CSV does not provide sufficient history.
+#### Risk indicators
 
-#### Security, access, and operations
+- **FR-021**: Risk checks MUST run after each successful import and MUST be calculated as of that import's timestamp. They MUST NOT update from live Jira data.
+- **FR-022**: An issue is stale when its valid Updated timestamp is at least 72 elapsed hours before the successful import timestamp. Timestamps MUST be compared in UTC.
+- **FR-023**: An issue is overdue when its valid Due Date is earlier than the UTC calendar date at the successful import timestamp. A due date equal to that date is not overdue.
+- **FR-024**: An issue is blocked only when the Blocked column is present and its value is `true`. If the column is absent or invalid for an issue, blocker risk is unavailable for that data.
+- **FR-025**: An issue is unassigned only when the Assignee column is present and blank for that issue. If the column is absent, unassigned-risk detection is unavailable.
+- **FR-026**: The dashboard MUST display supported risk type, issue key, and reason, and MUST identify the import timestamp on which the risk result is based.
+- **FR-027**: Sprint-capacity risks and work-added-after-sprint-start risks are out of scope for this prototype. The UI MUST identify capacity comparison and scope-change history as unavailable/not supported, not as zero or as verified facts.
+- **FR-028**: Risk emails, “new risk” comparisons between imports, and repeat-notification logic are out of scope.
 
-- **FR-034**: The dashboard MUST be hosted on an approved internal server and be limited to the Project Manager, Payment Team, and leadership/project stakeholders.
-- **FR-035**: All dashboard user groups MUST have the same data visibility as specified; the authentication provider and access-group mapping remain to be confirmed.
-- **FR-036**: Uploaded Jira data and generated reports MUST be protected as internal project data.
-- **FR-037**: The MVP MUST NOT store Jira credentials and MUST NOT modify Jira issues.
-- **FR-038**: Email delivery MUST use an IT-approved company mail relay or API.
-- **FR-039**: CSV, imported data, and PDF retention, backup, and deletion MUST follow the applicable company policy; the policy and retention period remain to be confirmed.
-- **FR-040**: Import failures, missing fields, stale data, and withheld reports MUST be visible and MUST NOT be represented as successful outcomes.
+#### On-demand report
+
+- **FR-029**: The Project Manager MUST be able to generate and download a PDF for a selected sprint on demand. Scheduled Friday generation and email delivery are out of scope.
+- **FR-030**: PDF generation MUST be allowed only when the latest successful import is no more than 24 elapsed hours old at the time of the request. If older, the prototype MUST withhold generation and display the import timestamp and reason.
+- **FR-031**: A PDF MUST include sprint name, available sprint dates and goal, import timestamp, freshness state, issue counts by status, available story-point totals and estimate coverage, supported risk counts, and explicit unavailable-metric labels.
+- **FR-032**: A PDF MUST NOT include issue-level details, Jira credentials, or unsupported historical metrics. Dashboard filters other than the selected sprint MUST NOT alter the report; the report represents all imported issues for that sprint.
+- **FR-033**: PDF generation and download failures MUST be shown as failures and MUST NOT produce a success state or a misleading download link.
+
+#### Access, data handling, and quality
+
+- **FR-034**: SSO, authentication, role-based access, remote stakeholder access, and internal-server deployment are out of scope. The prototype MUST bind to localhost and MUST NOT be exposed to a network.
+- **FR-035**: The prototype MUST use sanitized or synthetic data only. It MUST NOT store Jira credentials, uploaded raw CSVs, or production Jira/Confluence data.
+- **FR-036**: The latest successful normalized dataset and latest import attempt metadata MAY persist in the local PostgreSQL database. The database is disposable; clearing the prototype database removes this data. Production retention, backup, and recovery are out of scope.
+- **FR-037**: The Project Manager is the feature owner for prototype decisions. Constitution exceptions or changes MUST be recorded in a tracked specification/PR and approved by the Project Manager before implementation.
+- **FR-038**: The UI MUST support current stable desktop Chrome and Edge and basic keyboard operation. Mobile layout, formal WCAG conformance, performance SLAs, multiple concurrent users, high availability, and production monitoring are out of scope.
+- **FR-039**: Automated tests MUST use sanitized fixtures and MUST NOT call production Jira/Confluence services or modify live customer data.
+- **FR-040**: The feature identifier `001-jira-sprint-dashboard` is reserved for this specification only. No Git branch is implied or created by this document.
 
 ### Key Entities
 
-- **Import**: A user-initiated CSV submission, including source identity, attempt time, validation outcome, and latest successful import time.
-- **Issue**: A Jira work item with key, summary, project, sprint membership, issue type, status, assignee, story-point estimate, due date, update time, and available blocker information.
-- **Sprint**: A sprint identified by source data, with membership and dates or goal when supplied; may represent the current sprint or a completed sprint.
-- **Assignee**: A person associated with assigned issues and, only when supplied, sprint capacity.
-- **Risk**: A supported risk condition associated with an issue, its reason, and the import on which it was observed.
-- **Dashboard Summary**: Current-state counts and story-point measures derived from a successful import and the user's selected filters.
-- **Report**: A PDF snapshot tied to a successful import, its freshness state, generation time, and delivery outcome.
-- **Stakeholder Recipient**: The configured project distribution list used for weekly report delivery; exact address or list name is unresolved.
+- **Import Attempt**: Latest submission metadata: attempt timestamp, local operator, outcome, validation errors/warnings, and source filename. The raw file is not retained.
+- **Successful Import**: The latest validated normalized dataset and its successful import timestamp; replacing it is atomic.
+- **Issue/Sprint Record**: A Jira issue's current imported values for one sprint, uniquely identified in the prototype by Issue Key and Sprint.
+- **Sprint**: A source-named sprint marked Active or Closed, with optional start/end dates and goal.
+- **Risk Indicator**: A supported risk and reason calculated from a successful import timestamp and available fields.
+- **Dashboard Summary**: Current-state counts and estimates for the selected sprint and active filters.
+- **PDF Report**: An on-demand, downloadable aggregate summary tied to a successful import and selected sprint.
 
 ## Success Criteria
 
 ### Measurable Outcomes
 
-- **SC-001**: A valid mapped CSV can be imported, and the latest successful import timestamp is visible in the dashboard.
-- **SC-002**: An invalid CSV or one missing a configured required field is rejected with actionable feedback, and the previous successful dataset remains available unchanged.
-- **SC-003**: The Executive Summary, issue breakdown, and workload view reflect the latest successful import and the selected filters.
-- **SC-004**: When source fields are present, blocked, three-day stale, overdue, and unassigned issues are identifiable with their associated issue details.
-- **SC-005**: Capacity risk is shown only when a usable capacity field is confirmed and available; otherwise it is explicitly unavailable.
-- **SC-006**: Every summary drill-down returns the issue set matching the selected card/chart and active filters; Jira links appear only when their required values are configured.
-- **SC-007**: A Friday PDF is delivered only when the latest successful import is at most one day old at report time; stale-data delivery is withheld with a visible reason.
-- **SC-008**: Each generated PDF identifies its source import timestamp and does not present unsupported historical metrics as factual.
-- **SC-009**: Dashboard operation and report generation do not modify Jira issues.
-- **SC-010**: Import, notification, and report failures are surfaced as failures and are not reported as successful completion.
+- **SC-001**: A valid CSV within the stated size/row limits imports successfully; the latest attempt and successful import timestamps/outcomes are visible.
+- **SC-002**: A CSV missing a required header, with an invalid required row, or containing a duplicate Issue Key/Sprint pair is rejected as a whole; the prior successful dataset remains unchanged.
+- **SC-003**: Missing optional columns/cells produce explicit unavailable states or warnings and do not become fabricated zero values.
+- **SC-004**: Exactly one active sprint produces its Executive Summary; zero or multiple active sprints produce an explicit unavailable/ambiguous state.
+- **SC-005**: Issue counts, estimates, completed points, estimate coverage, filters, and drill-down records match the documented calculation rules.
+- **SC-006**: Supported blocked, stale, overdue, and unassigned risks match the documented UTC thresholds and are visibly tied to the import timestamp.
+- **SC-007**: Capacity and scope-change metrics are labeled unavailable/not supported and are never presented as zero or factual history.
+- **SC-008**: A PDF is generated only for an import no more than 24 elapsed hours old; stale data results in a visible reason and no PDF.
+- **SC-009**: A PDF contains all required aggregate sections, identifies the import timestamp, and contains no issue-level details.
+- **SC-010**: The prototype performs no Jira/Confluence API calls, makes no Jira/Confluence changes, sends no email, and runs only on localhost.
+- **SC-011**: Invalid imports and failed PDF generation are surfaced as failures; neither changes the last successful dataset nor appears successful.
 
-## Assumptions
+## Assumptions and Prototype Decisions
 
-- The primary user is the Project Manager; Payment Team members and leadership/project stakeholders are viewers.
-- All permitted viewers see the same issue-level data.
-- A standard Jira CSV export is the MVP's source of data; no live Jira integration is available.
-- “Three days” for stale work and “one day” for report freshness are intended as elapsed-time thresholds, but exact boundary and time-zone behavior need confirmation.
-- The MVP reports current-state metrics only unless a future approved source supplies reliable history.
-- Jira write operations, including issue edits, are outside this feature's scope.
-- The project's technology choices are governed by `constitution.md`; this feature specification describes user-visible behavior and does not select implementation details.
+- The Project Manager is the sole local prototype operator. Payment Team and leadership access is deferred until authentication and authorization are approved.
+- Canonical CSV headers and value formats in this specification are the complete prototype contract. Users must prepare a sanitized CSV to match them; custom mapping/aliases are deferred.
+- `Done` is the prototype's completion status. Board-specific mappings are deferred.
+- Dataset freshness means no more than 24 elapsed hours since the latest successful import. Issue staleness means no update for at least 72 elapsed hours. These are separate measures.
+- All timestamps are interpreted/compared in UTC; Due Date is a date-only value.
+- The project stack is governed by `constitution.md`. Production deployment choices are deferred.
+- The Project Manager acts as project owner for this prototype. Approval is recorded by updating the tracked specification and reviewing the corresponding change.
 
-## Open Questions
+## Out of Scope
 
-1. What Jira project key and board correspond to the Payment Team?
-2. Can a sanitized sample CSV be provided, or can its exact headers and coverage be confirmed?
-3. Which CSV fields are mandatory for accepting an import, and which may be absent with only the affected metric marked unavailable?
-4. Which workflow statuses map to the board's **Done** column?
-5. Which field or report provides per-person sprint capacity, and what is its format?
-6. What Jira base URL should be used for issue links?
-7. Which SSO provider and access-group mapping should be used?
-8. Which IT-approved email delivery method and Project Manager recipient should be configured?
-9. What is the project stakeholder distribution list?
-10. What company retention, backup, and deletion policy applies to source CSVs, imported data, and PDFs?
-11. What Friday report time and time zone should be used?
-12. What constitutes a “new” risk across imports, and when should repeat alerts be sent?
-13. What date/time-zone convention should govern stale and overdue risk boundaries?
-14. If historical burndown, scope changes, committed-versus-completed trends, predictability, or reliable carryover are required later, what approved source will provide sufficient history?
+- Confluence automation and all Jira/Confluence write actions.
+- Live Jira API access, automatic polling, and Jira credentials.
+- SSO, authentication, role enforcement, remote/internal-server hosting, and stakeholder access.
+- Email notifications, email delivery, scheduled Friday jobs, and automated report distribution.
+- Sprint capacity and scope-change detection.
+- Historical burndown, scope-change history, committed-versus-completed trends, predictability, and carryover.
+- Production data, production retention policy, backup/recovery, production operations, and deployment.
+- Arbitrary CSV header mapping, mobile support, formal WCAG certification, scaling, and availability guarantees.
+
